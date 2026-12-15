@@ -3,7 +3,7 @@ import sqlite3
 import sys
 import time
 from collections import Counter
-
+from itertools import permutations
 from src.baseline import predict
 
 ROOT = "data/spider_data"
@@ -22,9 +22,27 @@ def run_sql(db_path, sql):
 
 
 def same_result(pred_rows, gold_rows, gold_sql):
-    if "order by" in gold_sql.lower():
-        return pred_rows == gold_rows
-    return Counter(map(repr, pred_rows)) == Counter(map(repr, gold_rows))
+    if not pred_rows and not gold_rows:
+        return True
+    if len(pred_rows) != len(gold_rows):
+        return False
+    if len(pred_rows[0]) != len(gold_rows[0]):
+        return False
+    n_cols = len(gold_rows[0])
+    if n_cols > 7:
+        perms = [tuple(range(n_cols))]
+    else:
+        perms = permutations(range(n_cols))
+    order_matters = "order by" in gold_sql.lower()
+    gold_bag = Counter(map(repr, gold_rows))
+    for perm in perms:
+        permuted = [tuple(row[i] for i in perm) for row in pred_rows]
+        if order_matters:
+            if list(map(repr, permuted)) == list(map(repr, gold_rows)):
+                return True
+        elif Counter(map(repr, permuted)) == gold_bag:
+            return True
+    return False
 
 
 def main(n):

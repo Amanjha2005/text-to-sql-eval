@@ -1,0 +1,578 @@
+#1 [runs but wrong result] db=concert_singer
+Q:    Show the name and the release year of the song by the youngest singer.
+GOLD: SELECT song_name ,  song_release_year FROM singer ORDER BY age LIMIT 1
+PRED: SELECT s.Name, s.Song_release_year
+FROM singer s
+ORDER BY s.Age DESC
+LIMIT 1;
+
+#2 [error: wrong table] db=concert_singer
+Q:    What are the names and release years for all the songs of the youngest singer?
+GOLD: SELECT song_name ,  song_release_year FROM singer ORDER BY age LIMIT 1
+PRED: SELECT T2.Name, T2.Song_release_year FROM singer AS T1 INNER JOIN singer_in_concert AS T3 ON T1.Singer_ID = T3.Singer_ID INNER JOIN concert AS T4 ON T3.concert_ID = T4.concert_ID INNER JOIN song AS T2 ON T4.concert_Name = T2.concert_name ORDER BY T1.Age DESC LIMIT 1;
+ERR:  no such table: song
+
+#3 [error: wrong column] db=concert_singer
+Q:    What are all distinct countries where singers above age 20 are from?
+GOLD: SELECT DISTINCT country FROM singer WHERE age  >  20
+PRED: SELECT DISTINCT T2.Country FROM singer AS T1 INNER JOIN stadium AS T2 ON T1.Singer_ID = T2.Stadium_ID WHERE T1.Age > 20;
+ERR:  no such column: T2.Country
+
+#4 [error: wrong column] db=concert_singer
+Q:    What are  the different countries with singers above age 20?
+GOLD: SELECT DISTINCT country FROM singer WHERE age  >  20
+PRED: SELECT DISTINCT T2.Country FROM singer AS T1 INNER JOIN singer_in_concert AS T3 ON T1.Singer_ID = T3.Singer_ID INNER JOIN concert AS T4 ON T3.concert_ID = T4.concert_ID INNER JOIN stadium AS T5 ON T4.Stadium_ID = T5.Stadium_ID WHERE T1.Age > 20;
+ERR:  no such column: T2.Country
+
+#5 [runs but wrong result] db=concert_singer
+Q:    List all song names by singers above the average age.
+GOLD: SELECT song_name FROM singer WHERE age  >  (SELECT avg(age) FROM singer)
+PRED: SELECT s.Song_Name
+FROM singer s
+JOIN singer_in_concert sic ON s.Singer_ID = sic.Singer_ID
+JOIN concert c ON sic.concert_ID = c.concert_ID
+GROUP BY s.Song_Name
+HAVING AVG(s.Age) < s.Age;
+
+#6 [runs but wrong result] db=concert_singer
+Q:    What is the maximum capacity and the average of all stadiums ?
+GOLD: select max(capacity), average from stadium
+PRED: SELECT MAX(Capacity), AVG(Average) FROM stadium;
+
+#7 [runs but wrong result] db=concert_singer
+Q:    For each stadium, how many concerts play there?
+GOLD: SELECT T2.name ,  count(*) FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id  =  T2.stadium_id GROUP BY T1.stadium_id
+PRED: SELECT s.Stadium_ID, COUNT(c.concert_ID) AS concert_count
+FROM stadium s
+LEFT JOIN concert c ON s.Stadium_ID = c.Stadium_ID
+GROUP BY s.Stadium_ID;
+
+#8 [runs but wrong result] db=concert_singer
+Q:    what is the name and nation of the singer who have a song having 'Hey' in its name?
+GOLD: SELECT name ,  country FROM singer WHERE song_name LIKE '%Hey%'
+PRED: SELECT s.Name, s.Country
+FROM singer s
+JOIN singer_in_concert sic ON s.Singer_ID = sic.Singer_ID
+JOIN concert c ON sic.concert_ID = c.concert_ID
+WHERE c.concert_Name LIKE '%Hey%';
+
+#9 [runs but wrong result] db=concert_singer
+Q:    What is the name and country of origin of every singer who has a song with the word 'Hey' in its title?
+GOLD: SELECT name ,  country FROM singer WHERE song_name LIKE '%Hey%'
+PRED: SELECT s.Name, s.Country FROM singer s
+JOIN singer_in_concert sic ON s.Singer_ID = sic.Singer_ID
+JOIN concert c ON sic.concert_ID = c.concert_ID
+JOIN stadium st ON c.Stadium_ID = st.Stadium_ID
+WHERE s.Song_Name LIKE '%Hey%';
+
+#10 [runs but wrong result] db=pets_1
+Q:    How much does the youngest dog weigh?
+GOLD: SELECT weight FROM pets ORDER BY pet_age LIMIT 1
+PRED: SELECT MIN(weight) FROM Pets WHERE PetType = 'Dog';
+
+#11 [runs but wrong result] db=pets_1
+Q:    Find the maximum weight for each type of pet. List the maximum weight and pet type.
+GOLD: SELECT max(weight) ,  petType FROM pets GROUP BY petType
+PRED: SELECT PetType, MAX(weight) AS MaxWeight
+FROM Pets
+GROUP BY PetType;
+
+#12 [runs but wrong result] db=pets_1
+Q:    List the maximum weight and type for each type of pet.
+GOLD: SELECT max(weight) ,  petType FROM pets GROUP BY petType
+PRED: SELECT PetType, MAX(weight) AS max_weight
+FROM Pets
+GROUP BY PetType;
+
+#13 [error: ambiguous column] db=pets_1
+Q:    Find the number of dog pets that are raised by female students (with sex F).
+GOLD: SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T2.petid  =  T3.petid WHERE T1.sex  =  'F' AND T3.pettype  =  'dog'
+PRED: SELECT COUNT(PetID) 
+FROM Has_Pet 
+JOIN Student ON Has_Pet.StuID = Student.StuID 
+JOIN Pets ON Has_Pet.PetID = Pets.PetID 
+WHERE Student.Sex = 'F' AND Pets.PetType = 'Dog';
+ERR:  ambiguous column name: PetID
+
+#14 [error: ambiguous column] db=pets_1
+Q:    How many dog pets are raised by female students?
+GOLD: SELECT count(*) FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T2.petid  =  T3.petid WHERE T1.sex  =  'F' AND T3.pettype  =  'dog'
+PRED: SELECT COUNT(PetID) FROM Has_Pet AS T1 INNER JOIN Pets AS T2 ON T1.PetID = T2.PetID INNER JOIN Student AS T3 ON T1.StuID = T3.StuID WHERE T2.PetType = 'dog' AND T3.Sex = 'F';
+ERR:  ambiguous column name: PetID
+
+#15 [runs but wrong result] db=pets_1
+Q:    Find the first name of students who have cat or dog pet.
+GOLD: SELECT DISTINCT T1.Fname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat' OR T3.pettype  =  'dog'
+PRED: SELECT T1.Fname FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID INNER JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.PetType IN ('cat', 'dog');
+
+#16 [runs but wrong result] db=pets_1
+Q:    Find the major and age of students who do not have a cat pet.
+GOLD: SELECT major ,  age FROM student WHERE stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')
+PRED: SELECT S.Major, S.Age
+FROM Student S
+LEFT JOIN Has_Pet HP ON S.StuID = HP.StuID
+LEFT JOIN Pets P ON HP.PetID = P.PetID
+WHERE P.PetType != 'Cat';
+
+#17 [runs but wrong result] db=pets_1
+Q:    What major is every student who does not own a cat as a pet, and also how old are they?
+GOLD: SELECT major ,  age FROM student WHERE stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')
+PRED: SELECT T1.Major, T1.Age FROM Student AS T1 LEFT JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID LEFT JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.PetType != 'cat';
+
+#18 [runs but wrong result] db=pets_1
+Q:    Find the id of students who do not have a cat pet.
+GOLD: SELECT stuid FROM student EXCEPT SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat'
+PRED: SELECT StuID FROM Student EXCEPT SELECT StuID FROM Has_Pet WHERE PetID IN (SELECT PetID FROM Pets WHERE PetType = 'Cat');
+
+#19 [runs but wrong result] db=pets_1
+Q:    What are the ids of the students who do not own cats as pets?
+GOLD: SELECT stuid FROM student EXCEPT SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat'
+PRED: SELECT StuID FROM Student EXCEPT SELECT StuID FROM Has_Pet WHERE PetID IN (SELECT PetID FROM Pets WHERE PetType = 'Cat');
+
+#20 [runs but wrong result] db=pets_1
+Q:    Find the first name and age of students who have a dog but do not have a cat as a pet.
+GOLD: SELECT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'dog' AND T1.stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')
+PRED: SELECT T1.Fname, T1.Age
+FROM Student AS T1
+JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID
+JOIN Pets AS T3 ON T2.PetID = T3.PetID
+WHERE T3.PetType = 'Dog'
+  AND T3.PetType != 'Cat';
+
+#21 [runs but wrong result] db=pets_1
+Q:    What is the first name of every student who has a dog but does not have a cat?
+GOLD: SELECT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'dog' AND T1.stuid NOT IN (SELECT T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pettype  =  'cat')
+PRED: SELECT T1.Fname FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID INNER JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.PetType = 'dog' EXCEPT SELECT T1.Fname FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID INNER JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.PetType = 'cat';
+
+#22 [error: wrong column] db=pets_1
+Q:    Find the average and maximum age for each type of pet.
+GOLD: SELECT avg(pet_age) ,  max(pet_age) ,  pettype FROM pets GROUP BY pettype
+PRED: SELECT PetType, AVG(age) AS Average_Age, MAX(age) AS Maximum_Age
+FROM Pets
+GROUP BY PetType;
+ERR:  no such column: age
+
+#23 [error: wrong column] db=pets_1
+Q:    What is the average and maximum age for each pet type?
+GOLD: SELECT avg(pet_age) ,  max(pet_age) ,  pettype FROM pets GROUP BY pettype
+PRED: SELECT PetType, AVG(age) AS Average_Age, MAX(age) AS Maximum_Age
+FROM Pets
+GROUP BY PetType;
+ERR:  no such column: age
+
+#24 [runs but wrong result] db=pets_1
+Q:    Find the average weight for each pet type.
+GOLD: SELECT avg(weight) ,  pettype FROM pets GROUP BY pettype
+PRED: SELECT PetType, AVG(weight) AS AverageWeight
+FROM Pets
+GROUP BY PetType;
+
+#25 [runs but wrong result] db=pets_1
+Q:    What is the average weight for each type of pet?
+GOLD: SELECT avg(weight) ,  pettype FROM pets GROUP BY pettype
+PRED: SELECT PetType, AVG(weight) AS AverageWeight
+FROM Pets
+GROUP BY PetType;
+
+#26 [runs but wrong result] db=pets_1
+Q:    Find the first name and age of students who have a pet.
+GOLD: SELECT DISTINCT T1.fname ,  T1.age FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid
+PRED: SELECT S.Fname, S.Age
+FROM Student S
+JOIN Has_Pet HP ON S.StuID = HP.StuID;
+
+#27 [runs but wrong result] db=pets_1
+Q:    Find the number of pets for each student who has any pet and student id.
+GOLD: SELECT count(*) ,  T1.stuid FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid GROUP BY T1.stuid
+PRED: SELECT StuID, COUNT(PetID) AS PetCount
+FROM Has_Pet
+GROUP BY StuID;
+
+#28 [runs but wrong result] db=pets_1
+Q:    For students who have pets , how many pets does each student have ? list their ids instead of names .
+GOLD: select count(*) ,  t1.stuid from student as t1 join has_pet as t2 on t1.stuid  =  t2.stuid group by t1.stuid
+PRED: SELECT StuID, COUNT(*) AS PetCount
+FROM Has_Pet
+GROUP BY StuID;
+
+#29 [runs but wrong result] db=pets_1
+Q:    Find the last name of the student who has a cat that is age 3.
+GOLD: SELECT T1.lname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pet_age  =  3 AND T3.pettype  =  'cat'
+PRED: SELECT S.LName
+FROM Student S
+JOIN Has_Pet HP ON S.StuID = HP.StuID
+JOIN Pets P ON HP.PetID = P.PetID
+WHERE P.PetType = 'Cat' AND P.pet_age = 3;
+
+#30 [runs but wrong result] db=pets_1
+Q:    What is the last name of the student who has a cat that is 3 years old?
+GOLD: SELECT T1.lname FROM student AS T1 JOIN has_pet AS T2 ON T1.stuid  =  T2.stuid JOIN pets AS T3 ON T3.petid  =  T2.petid WHERE T3.pet_age  =  3 AND T3.pettype  =  'cat'
+PRED: SELECT T1.LName FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID INNER JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.PetType = 'Cat' AND T3.pet_age = 3;
+
+#31 [error: wrong column] db=car_1
+Q:    How many countries are listed?
+GOLD: SELECT count(*) FROM COUNTRIES;
+PRED: SELECT COUNT(DISTINCT Country) FROM countries;
+ERR:  no such column: Country
+
+#32 [runs but wrong result] db=car_1
+Q:    What is the full name of each car maker, along with its id and how many models it produces?
+GOLD: SELECT T1.FullName ,  T1.Id ,  count(*) FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id;
+PRED: SELECT car_makers.Id, car_makers.FullName, COUNT(model_list.Model) AS ModelCount FROM car_makers JOIN model_list ON car_makers.Id = model_list.Maker GROUP BY car_makers.Id, car_makers.FullName;
+
+#33 [error: wrong column] db=car_1
+Q:    Which model of the car has the minimum horsepower?
+GOLD: SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id ORDER BY T2.horsepower ASC LIMIT 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.Horsepower ASC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#34 [error: wrong column] db=car_1
+Q:    What is the model of the car with the smallest amount of horsepower?
+GOLD: SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id ORDER BY T2.horsepower ASC LIMIT 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.Horsepower ASC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#35 [error: wrong column] db=car_1
+Q:    Find the model of the car whose weight is below the average weight.
+GOLD: SELECT T1.model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Weight  <  (SELECT avg(Weight) FROM CARS_DATA)
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Weight < (SELECT AVG(Weight) FROM cars_data);
+ERR:  no such column: T1.MakeId
+
+#36 [error: wrong column] db=car_1
+Q:    What is the model for the car with a weight smaller than the average?
+GOLD: SELECT T1.model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Weight  <  (SELECT avg(Weight) FROM CARS_DATA)
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Weight < (SELECT AVG(Weight) FROM cars_data);
+ERR:  no such column: T1.MakeId
+
+#37 [error: wrong column] db=car_1
+Q:    Find the name of the makers that produced some cars in the year of 1970?
+GOLD: SELECT DISTINCT T1.Maker FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker JOIN CAR_NAMES AS T3 ON T2.model  =  T3.model JOIN CARS_DATA AS T4 ON T3.MakeId  =  T4.id WHERE T4.year  =  '1970';
+PRED: SELECT DISTINCT T2.Maker FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Year = 1970;
+ERR:  no such column: T2.Maker
+
+#38 [error: wrong column] db=car_1
+Q:    What is the name of the different car makers who produced a car in 1970?
+GOLD: SELECT DISTINCT T1.Maker FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker JOIN CAR_NAMES AS T3 ON T2.model  =  T3.model JOIN CARS_DATA AS T4 ON T3.MakeId  =  T4.id WHERE T4.year  =  '1970';
+PRED: SELECT DISTINCT T2.Maker FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Year = 1970;
+ERR:  no such column: T2.Maker
+
+#39 [error: wrong column] db=car_1
+Q:    Find the make and production time of the cars that were produced in the earliest year?
+GOLD: SELECT T2.Make ,  T1.Year FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T1.Year  =  (SELECT min(YEAR) FROM CARS_DATA);
+PRED: SELECT T1.Make, T1.Year FROM car_names AS T1 INNER JOIN model_list AS T2 ON T1.Model = T2.Model WHERE T1.Year = (SELECT MIN(Year) FROM cars_data);
+ERR:  no such column: T1.Year
+
+#40 [error: wrong column] db=car_1
+Q:    What is the maker of the carr produced in the earliest year and what year was it?
+GOLD: SELECT T2.Make ,  T1.Year FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T1.Year  =  (SELECT min(YEAR) FROM CARS_DATA);
+PRED: SELECT T2.Maker, T1.Year FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.Year ASC LIMIT 1;
+ERR:  no such column: T2.Maker
+
+#41 [error: wrong column] db=car_1
+Q:    Which distinct car models are the produced after 1980?
+GOLD: SELECT DISTINCT T1.model FROM MODEL_LIST AS T1 JOIN CAR_NAMES AS T2 ON T1.model  =  T2.model JOIN CARS_DATA AS T3 ON T2.MakeId  =  T3.id WHERE T3.year  >  1980;
+PRED: SELECT DISTINCT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Year > 1980;
+ERR:  no such column: T1.MakeId
+
+#42 [error: wrong column] db=car_1
+Q:    What are the different models for the cards produced after 1980?
+GOLD: SELECT DISTINCT T1.model FROM MODEL_LIST AS T1 JOIN CAR_NAMES AS T2 ON T1.model  =  T2.model JOIN CARS_DATA AS T3 ON T2.MakeId  =  T3.id WHERE T3.year  >  1980;
+PRED: SELECT DISTINCT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Year > 1980;
+ERR:  no such column: T1.MakeId
+
+#43 [error: wrong column] db=car_1
+Q:    Which of the countries has the most car makers? List the country name.
+GOLD: SELECT T2.CountryName FROM CAR_MAKERS AS T1 JOIN COUNTRIES AS T2 ON T1.Country  =  T2.CountryId GROUP BY T1.Country ORDER BY Count(*) DESC LIMIT 1;
+PRED: SELECT T2.Country FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId GROUP BY T2.Country ORDER BY COUNT(T1.Id) DESC LIMIT 1;
+ERR:  no such column: T2.Country
+
+#44 [error: wrong column] db=car_1
+Q:    What is the name of the country with the most car makers?
+GOLD: SELECT T2.CountryName FROM CAR_MAKERS AS T1 JOIN COUNTRIES AS T2 ON T1.Country  =  T2.CountryId GROUP BY T1.Country ORDER BY Count(*) DESC LIMIT 1;
+PRED: SELECT T2.Country FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId GROUP BY T2.Country ORDER BY COUNT(T1.Id) DESC LIMIT 1;
+ERR:  no such column: T2.Country
+
+#45 [runs but wrong result] db=car_1
+Q:    What is the number of car models that are produced by each maker and what is the id and full name of each maker?
+GOLD: SELECT Count(*) ,  T2.FullName ,  T2.id FROM MODEL_LIST AS T1 JOIN CAR_MAKERS AS T2 ON T1.Maker  =  T2.Id GROUP BY T2.id;
+PRED: SELECT car_makers.Id, car_makers.FullName, COUNT(model_list.Model) AS ModelCount
+FROM car_makers
+JOIN model_list ON car_makers.Id = model_list.Maker
+GROUP BY car_makers.Id, car_makers.FullName;
+
+#46 [runs but wrong result] db=car_1
+Q:    What is the accelerate of the car make amc hornet sportabout (sw)?
+GOLD: SELECT T1.Accelerate FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T2.Make  =  'amc hornet sportabout (sw)';
+PRED: SELECT T2.Accelerate FROM car_names AS T1 INNER JOIN cars_data AS T2 ON T1.MakeId = T2.Id WHERE T1.Make = 'AMC' AND T1.Model = 'Hornet Sportabout' AND T1.Model = 'SW';
+
+#47 [error: wrong column] db=car_1
+Q:    How much does the car accelerate that makes amc hornet sportabout (sw)?
+GOLD: SELECT T1.Accelerate FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T2.Make  =  'amc hornet sportabout (sw)';
+PRED: SELECT T3.Accelerate FROM car_names AS T1 INNER JOIN model_list AS T2 ON T1.Model = T2.Model INNER JOIN cars_data AS T3 ON T1.MakeId = T3.MakeId WHERE T2.Maker = 'AMC' AND T1.Model = 'Hornet Sportabout';
+ERR:  no such column: T3.MakeId
+
+#48 [runs but wrong result] db=car_1
+Q:    How many car makers are there in france?
+GOLD: SELECT count(*) FROM CAR_MAKERS AS T1 JOIN COUNTRIES AS T2 ON T1.Country  =  T2.CountryId WHERE T2.CountryName  =  'france';
+PRED: SELECT COUNT(*) FROM car_makers WHERE Country = (SELECT CountryId FROM countries WHERE Continent = (SELECT ContId FROM continents WHERE Continent = 'France'));
+
+#49 [runs but wrong result] db=car_1
+Q:    What is the number of makers of care in France?
+GOLD: SELECT count(*) FROM CAR_MAKERS AS T1 JOIN COUNTRIES AS T2 ON T1.Country  =  T2.CountryId WHERE T2.CountryName  =  'france';
+PRED: SELECT COUNT(DISTINCT T2.Maker) FROM countries AS T1 INNER JOIN car_makers AS T2 ON T1.CountryId = T2.Country WHERE T1.Continent = (SELECT ContId FROM continents WHERE Continent = 'France');
+
+#50 [error: wrong column] db=car_1
+Q:    How many car models are produced in the usa?
+GOLD: SELECT count(*) FROM MODEL_LIST AS T1 JOIN CAR_MAKERS AS T2 ON T1.Maker  =  T2.Id JOIN COUNTRIES AS T3 ON T2.Country  =  T3.CountryId WHERE T3.CountryName  =  'usa';
+PRED: SELECT COUNT(T2.Model) FROM countries AS T1 INNER JOIN car_makers AS T2 ON T1.CountryId = T2.Country WHERE T1.Country = 'USA';
+ERR:  no such column: T2.Model
+
+#51 [error: wrong column] db=car_1
+Q:    What is the count of the car models produced in the United States?
+GOLD: SELECT count(*) FROM MODEL_LIST AS T1 JOIN CAR_MAKERS AS T2 ON T1.Maker  =  T2.Id JOIN COUNTRIES AS T3 ON T2.Country  =  T3.CountryId WHERE T3.CountryName  =  'usa';
+PRED: SELECT COUNT(T2.Model) FROM countries AS T1 INNER JOIN car_makers AS T2 ON T1.CountryId = T2.Country WHERE T1.Continent = (SELECT ContId FROM continents WHERE Continent = 'United States');
+ERR:  no such column: T2.Model
+
+#52 [runs but wrong result] db=car_1
+Q:    What are all the makers and models?
+GOLD: SELECT Maker ,  Model FROM MODEL_LIST;
+PRED: SELECT T1.Maker, T2.Model FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker;
+
+#53 [runs but wrong result] db=car_1
+Q:    What are the makers and models?
+GOLD: SELECT Maker ,  Model FROM MODEL_LIST;
+PRED: SELECT T1.Maker, T2.Model FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker;
+
+#54 [error: wrong column] db=car_1
+Q:    What are the countries having at least one car maker? List name and id.
+GOLD: SELECT T1.CountryName ,  T1.CountryId FROM COUNTRIES AS T1 JOIN CAR_MAKERS AS T2 ON T1.CountryId  =  T2.Country GROUP BY T1.CountryId HAVING count(*)  >=  1;
+PRED: SELECT T2.Country, T2.CountryId FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId GROUP BY T2.CountryId HAVING COUNT(T1.Country) >= 1;
+ERR:  no such column: T2.Country
+
+#55 [runs but wrong result] db=car_1
+Q:    What is the average weight of cars each year?
+GOLD: SELECT avg(Weight) ,  YEAR FROM CARS_DATA GROUP BY YEAR;
+PRED: SELECT YEAR, AVG(Weight) AS AverageWeight FROM cars_data GROUP BY YEAR;
+
+#56 [runs but wrong result] db=car_1
+Q:    What is the average weight and year for each year?
+GOLD: SELECT avg(Weight) ,  YEAR FROM CARS_DATA GROUP BY YEAR;
+PRED: SELECT YEAR, AVG(Weight) AS Average_Weight FROM cars_data GROUP BY YEAR;
+
+#57 [error: wrong column] db=car_1
+Q:    Which countries in europe have at least 3 car manufacturers?
+GOLD: SELECT T1.CountryName FROM COUNTRIES AS T1 JOIN CONTINENTS AS T2 ON T1.Continent  =  T2.ContId JOIN CAR_MAKERS AS T3 ON T1.CountryId  =  T3.Country WHERE T2.Continent  =  'europe' GROUP BY T1.CountryName HAVING count(*)  >=  3;
+PRED: SELECT T2.Country FROM continents AS T1 INNER JOIN countries AS T2 ON T1.ContId = T2.Continent WHERE T1.Continent = 'Europe' GROUP BY T2.Country HAVING COUNT(T2.Country) >= 3;
+ERR:  no such column: T2.Country
+
+#58 [runs but wrong result] db=car_1
+Q:    What are the names of all European countries with at least 3 manufacturers?
+GOLD: SELECT T1.CountryName FROM COUNTRIES AS T1 JOIN CONTINENTS AS T2 ON T1.Continent  =  T2.ContId JOIN CAR_MAKERS AS T3 ON T1.CountryId  =  T3.Country WHERE T2.Continent  =  'europe' GROUP BY T1.CountryName HAVING count(*)  >=  3;
+PRED: SELECT T2.CountryName FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId INNER JOIN continents AS T3 ON T2.Continent = T3.ContId WHERE T3.Continent = 'Europe' GROUP BY T2.CountryName HAVING COUNT(T1.Id) >= 3;
+
+#59 [error: wrong column] db=car_1
+Q:    What is the largest amount of horsepower for the models with 3 cylinders and what make is it?
+GOLD: SELECT T2.horsepower ,  T1.Make FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.cylinders  =  3 ORDER BY T2.horsepower DESC LIMIT 1;
+PRED: SELECT T1.Horsepower, T2.Make FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Cylinders = 3 ORDER BY T1.Horsepower DESC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#60 [error: wrong column] db=car_1
+Q:    Which model saves the most gasoline? That is to say, have the maximum miles per gallon.
+GOLD: SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id ORDER BY T2.mpg DESC LIMIT 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.MPG DESC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#61 [error: wrong column] db=car_1
+Q:    What is the car model with the highest mpg ?
+GOLD: select t1.model from car_names as t1 join cars_data as t2 on t1.makeid  =  t2.id order by t2.mpg desc limit 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.MPG DESC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#62 [error: wrong column] db=car_1
+Q:    What is the average edispl of the cars of model volvo?
+GOLD: SELECT avg(T2.edispl) FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T1.Model  =  'volvo';
+PRED: SELECT AVG(T2.Edispl) FROM model_list AS T1 INNER JOIN car_names AS T2 ON T1.Model = T2.Model WHERE T1.Model = 'volvo';
+ERR:  no such column: T2.Edispl
+
+#63 [error: wrong column] db=car_1
+Q:    What is the average edispl for all volvos?
+GOLD: SELECT avg(T2.edispl) FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T1.Model  =  'volvo';
+PRED: SELECT AVG(T2.Edispl) FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker WHERE T1.Maker = 'VOLVO';
+ERR:  no such column: T2.Edispl
+
+#64 [runs but wrong result] db=car_1
+Q:    What is the maximum accelerate for different number of cylinders?
+GOLD: SELECT max(Accelerate) ,  Cylinders FROM CARS_DATA GROUP BY Cylinders;
+PRED: SELECT cylinders, MAX(accelerate) FROM cars_data GROUP BY cylinders;
+
+#65 [runs but wrong result] db=car_1
+Q:    What is the maximum accelerate for all the different cylinders?
+GOLD: SELECT max(Accelerate) ,  Cylinders FROM CARS_DATA GROUP BY Cylinders;
+PRED: SELECT MAX(Accelerate) FROM cars_data GROUP BY Cylinders;
+
+#66 [error: wrong column] db=car_1
+Q:    Which makers designed more than 3 car models? List full name and the id.
+GOLD: SELECT T1.FullName ,  T1.Id FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id HAVING count(*)  >  3;
+PRED: SELECT T2.FullName, T2.Id FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker GROUP BY T2.FullName HAVING COUNT(T2.Model) > 3;
+ERR:  no such column: T2.FullName
+
+#67 [runs but wrong result] db=car_1
+Q:    What are the names and ids of all makers with more than 3 models?
+GOLD: SELECT T1.FullName ,  T1.Id FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id HAVING count(*)  >  3;
+PRED: SELECT T1.Maker, T1.Id FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker GROUP BY T1.Maker HAVING COUNT(T2.Model) > 3;
+
+#68 [error: wrong column] db=car_1
+Q:    Which distinctive models are produced by maker with the full name General Motors or weighing more than 3500?
+GOLD: SELECT DISTINCT T2.Model FROM CAR_NAMES AS T1 JOIN MODEL_LIST AS T2 ON T1.Model  =  T2.Model JOIN CAR_MAKERS AS T3 ON T2.Maker  =  T3.Id JOIN CARS_DATA AS T4 ON T1.MakeId  =  T4.Id WHERE T3.FullName  =  'General Motors' OR T4.weight  >  3500;
+PRED: SELECT DISTINCT T2.Model FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker WHERE T1.FullName = 'General Motors' OR T2.Weight > 3500;
+ERR:  no such column: T2.Weight
+
+#69 [error: wrong column] db=car_1
+Q:    What are the different models created by either the car maker General Motors or weighed more than 3500?
+GOLD: SELECT DISTINCT T2.Model FROM CAR_NAMES AS T1 JOIN MODEL_LIST AS T2 ON T1.Model  =  T2.Model JOIN CAR_MAKERS AS T3 ON T2.Maker  =  T3.Id JOIN CARS_DATA AS T4 ON T1.MakeId  =  T4.Id WHERE T3.FullName  =  'General Motors' OR T4.weight  >  3500;
+PRED: SELECT DISTINCT T2.Model FROM car_makers AS T1 INNER JOIN car_names AS T2 ON T1.Id = T2.MakeId WHERE T1.Maker = 'General Motors' OR T2.Weight > 3500;
+ERR:  no such column: T2.Weight
+
+#70 [runs but wrong result] db=car_1
+Q:    In which years cars were produced weighing no less than 3000 and no more than 4000 ?
+GOLD: select distinct year from cars_data where weight between 3000 and 4000;
+PRED: SELECT Year FROM cars_data WHERE Weight BETWEEN 3000 AND 4000;
+
+#71 [error: wrong column] db=car_1
+Q:    What is the horsepower of the car with the largest accelerate?
+GOLD: SELECT T1.horsepower FROM CARS_DATA AS T1 ORDER BY T1.accelerate DESC LIMIT 1;
+PRED: SELECT T2.Horsepower FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.Accelerate DESC LIMIT 1;
+ERR:  no such column: T2.Horsepower
+
+#72 [error: wrong column] db=car_1
+Q:    What is the horsepower of the car with the greatest accelerate?
+GOLD: SELECT T1.horsepower FROM CARS_DATA AS T1 ORDER BY T1.accelerate DESC LIMIT 1;
+PRED: SELECT T2.Horsepower FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId ORDER BY T1.Accelerate DESC LIMIT 1;
+ERR:  no such column: T2.Horsepower
+
+#73 [runs but wrong result] db=car_1
+Q:    For model volvo, how many cylinders does the car with the least accelerate have?
+GOLD: SELECT T1.cylinders FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T2.Model  =  'volvo' ORDER BY T1.accelerate ASC LIMIT 1;
+PRED: SELECT T2.Cylinders FROM car_names AS T1 INNER JOIN cars_data AS T2 ON T1.MakeId = T2.Id WHERE T1.Model = 'Volvo' ORDER BY T2.Accelerate ASC LIMIT 1;
+
+#74 [runs but wrong result] db=car_1
+Q:    For a volvo model, how many cylinders does the version with least accelerate have?
+GOLD: SELECT T1.cylinders FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T2.Model  =  'volvo' ORDER BY T1.accelerate ASC LIMIT 1;
+PRED: SELECT T2.Cylinders FROM car_names AS T1 INNER JOIN cars_data AS T2 ON T1.MakeId = T2.Id WHERE T1.Model = 'Volvo' ORDER BY T2.Accelerate ASC LIMIT 1;
+
+#75 [runs but wrong result] db=car_1
+Q:    How many cars have a larger accelerate than the car with the largest horsepower?
+GOLD: SELECT COUNT(*) FROM CARS_DATA WHERE Accelerate  >  ( SELECT Accelerate FROM CARS_DATA ORDER BY Horsepower DESC LIMIT 1 );
+PRED: SELECT COUNT(*) FROM cars_data WHERE accelerate > (SELECT MAX(Horsepower) FROM cars_data);
+
+#76 [runs but wrong result] db=car_1
+Q:    What is the number of cars with a greater accelerate than the one with the most horsepower?
+GOLD: SELECT COUNT(*) FROM CARS_DATA WHERE Accelerate  >  ( SELECT Accelerate FROM CARS_DATA ORDER BY Horsepower DESC LIMIT 1 );
+PRED: SELECT COUNT(*) FROM cars_data WHERE accelerate > (SELECT MAX(Horsepower) FROM cars_data);
+
+#77 [runs but wrong result] db=car_1
+Q:    How many countries has more than 2 car makers ?
+GOLD: select count(*) from countries as t1 join car_makers as t2 on t1.countryid  =  t2.country group by t1.countryid having count(*)  >  2
+PRED: SELECT COUNT(DISTINCT Country) FROM car_makers GROUP BY Country HAVING COUNT(*) > 2;
+
+#78 [runs but wrong result] db=car_1
+Q:    What is the number of countries with more than 2 car makers ?
+GOLD: select count(*) from countries as t1 join car_makers as t2 on t1.countryid  =  t2.country group by t1.countryid having count(*)  >  2
+PRED: SELECT COUNT(DISTINCT Country) FROM car_makers GROUP BY Country HAVING COUNT(*) > 2;
+
+#79 [error: wrong column] db=car_1
+Q:    For the cars with 4 cylinders, which model has the largest horsepower?
+GOLD: SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Cylinders  =  4 ORDER BY T2.horsepower DESC LIMIT 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Cylinders = 4 ORDER BY T1.Horsepower DESC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#80 [error: wrong column] db=car_1
+Q:    For all of the 4 cylinder cars, which model has the most horsepower?
+GOLD: SELECT T1.Model FROM CAR_NAMES AS T1 JOIN CARS_DATA AS T2 ON T1.MakeId  =  T2.Id WHERE T2.Cylinders  =  4 ORDER BY T2.horsepower DESC LIMIT 1;
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T1.Cylinders = 4 GROUP BY T2.Model ORDER BY T1.Horsepower DESC LIMIT 1;
+ERR:  no such column: T1.MakeId
+
+#81 [error: wrong column] db=car_1
+Q:    Among the cars with more than lowest horsepower, which ones do not have more than 3 cylinders? List the car makeid and make name.
+GOLD: SELECT T2.MakeId ,  T2.Make FROM CARS_DATA AS T1 JOIN CAR_NAMES AS T2 ON T1.Id  =  T2.MakeId WHERE T1.Horsepower  >  (SELECT min(Horsepower) FROM CARS_DATA) AND T1.Cylinders  <=  3;
+PRED: SELECT T1.MakeId, T1.Make FROM car_names AS T1 INNER JOIN model_list AS T2 ON T1.Model = T2.Model INNER JOIN car_makers AS T3 ON T2.Maker = T3.Id WHERE T1.Horsepower > (SELECT MIN(Horsepower) FROM cars_data) AND T1.Cylinders <= 3;
+ERR:  no such column: T1.Horsepower
+
+#82 [error: wrong column] db=car_1
+Q:    Among the cars that do not have the minimum horsepower , what are the make ids and names of all those with less than 4 cylinders ?
+GOLD: select t2.makeid ,  t2.make from cars_data as t1 join car_names as t2 on t1.id  =  t2.makeid where t1.horsepower  >  (select min(horsepower) from cars_data) and t1.cylinders  <  4;
+PRED: SELECT T1.MakeId, T1.Make FROM car_names AS T1 INNER JOIN model_list AS T2 ON T1.Model = T2.Model WHERE T2.Maker NOT IN (SELECT Maker FROM model_list GROUP BY Maker HAVING MIN(Horsepower) = MIN(T2.Horsepower)) AND T1.Cylinders < 4;
+ERR:  no such column: T2.Horsepower
+
+#83 [error: wrong column] db=car_1
+Q:    Which models are lighter than 3500 but not built by the 'Ford Motor Company'?
+GOLD: SELECT DISTINCT T1.model FROM MODEL_LIST AS T1 JOIN CAR_NAMES AS T2 ON T1.Model  =  T2.Model JOIN CARS_DATA AS T3 ON T2.MakeId  =  T3.Id JOIN CAR_MAKERS AS T4 ON T1.Maker  =  T4.Id WHERE T3.weight  <  3500 AND T4.FullName != 'Ford Motor Company';
+PRED: SELECT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId INNER JOIN model_list AS T3 ON T2.Model = T3.Model INNER JOIN car_makers AS T4 ON T3.Maker = T4.Id WHERE T1.Weight < 3500 AND T4.Maker != 'Ford Motor Company';
+ERR:  no such column: T1.MakeId
+
+#84 [error: wrong column] db=car_1
+Q:    What are the different models wthat are lighter than 3500 but were not built by the Ford Motor Company?
+GOLD: SELECT DISTINCT T1.model FROM MODEL_LIST AS T1 JOIN CAR_NAMES AS T2 ON T1.Model  =  T2.Model JOIN CARS_DATA AS T3 ON T2.MakeId  =  T3.Id JOIN CAR_MAKERS AS T4 ON T1.Maker  =  T4.Id WHERE T3.weight  <  3500 AND T4.FullName != 'Ford Motor Company';
+PRED: SELECT DISTINCT T2.Model FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId INNER JOIN model_list AS T3 ON T2.Model = T3.Model INNER JOIN car_makers AS T4 ON T3.Maker = T4.Id WHERE T1.Weight < 3500 AND T4.Maker != 'Ford';
+ERR:  no such column: T1.MakeId
+
+#85 [error: wrong column] db=car_1
+Q:    What are the name of the countries where there is not a single car maker?
+GOLD: SELECT CountryName FROM countries EXCEPT SELECT T1.CountryName FROM countries AS T1 JOIN CAR_MAKERS AS T2 ON T1.countryId  =  T2.Country;
+PRED: SELECT Country FROM countries WHERE CountryId NOT IN (SELECT DISTINCT Country FROM car_makers);
+ERR:  no such column: Country
+
+#86 [error: wrong column] db=car_1
+Q:    What are the names of the countries with no car makers?
+GOLD: SELECT CountryName FROM countries EXCEPT SELECT T1.CountryName FROM countries AS T1 JOIN CAR_MAKERS AS T2 ON T1.countryId  =  T2.Country;
+PRED: SELECT T2.Country FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId WHERE T1.Id IS NULL;
+ERR:  no such column: T2.Country
+
+#87 [runs but wrong result] db=car_1
+Q:    Which are the car makers which produce at least 2 models and more than 3 car makers ? List the id and the maker .
+GOLD: select t1.id ,  t1.maker from car_makers as t1 join model_list as t2 on t1.id  =  t2.maker group by t1.id having count(*)  >=  2 intersect select t1.id ,  t1.maker from car_makers as t1 join model_list as t2 on t1.id  =  t2.maker join car_names as t3 on t2.model  =  t3.model group by t1.id having count(*)  >  3;
+PRED: SELECT Maker, COUNT(*) AS ModelCount FROM car_makers GROUP BY Maker HAVING ModelCount >= 2 INTERSECT SELECT Maker, COUNT(*) AS MakerCount FROM car_makers GROUP BY Maker HAVING MakerCount > 3;
+
+#88 [runs but wrong result] db=car_1
+Q:    What are the ids and makers of all car makers that produce at least 2 models and make more than 3 cars?
+GOLD: SELECT T1.Id ,  T1.Maker FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker GROUP BY T1.Id HAVING count(*)  >=  2 INTERSECT SELECT T1.Id ,  T1.Maker FROM CAR_MAKERS AS T1 JOIN MODEL_LIST AS T2 ON T1.Id  =  T2.Maker JOIN CAR_NAMES AS T3 ON T2.model  =  T3.model GROUP BY T1.Id HAVING count(*)  >  3;
+PRED: SELECT T1.Id, T1.Maker FROM car_makers AS T1 INNER JOIN model_list AS T2 ON T1.Id = T2.Maker GROUP BY T1.Id, T1.Maker HAVING COUNT(T2.Model) >= 2 AND COUNT(T1.Id) > 3;
+
+#89 [runs but wrong result] db=car_1
+Q:    What are the id and names of the countries which have more than 3 car makers or produce the 'fiat' model?
+GOLD: SELECT T1.countryId ,  T1.CountryName FROM Countries AS T1 JOIN CAR_MAKERS AS T2 ON T1.CountryId  =  T2.Country GROUP BY T1.countryId HAVING count(*)  >  3 UNION SELECT T1.countryId ,  T1.CountryName FROM Countries AS T1 JOIN CAR_MAKERS AS T2 ON T1.CountryId  =  T2.Country JOIN MODEL_LIST AS T3 ON T2.Id  =  T3.Maker WHERE T3.Model  =  'fiat';
+PRED: SELECT T2.CountryId, T2.CountryName FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId WHERE T1.Maker = 'fiat' OR (SELECT COUNT(*) FROM car_makers AS T3 WHERE T3.Country = T2.CountryId) > 3;
+
+#90 [runs but wrong result] db=car_1
+Q:    What are the ids and names of all countries that either have more than 3 car makers or produce fiat model ?
+GOLD: select t1.countryid ,  t1.countryname from countries as t1 join car_makers as t2 on t1.countryid  =  t2.country group by t1.countryid having count(*)  >  3 union select t1.countryid ,  t1.countryname from countries as t1 join car_makers as t2 on t1.countryid  =  t2.country join model_list as t3 on t2.id  =  t3.maker where t3.model  =  'fiat';
+PRED: SELECT T2.CountryId, T2.CountryName FROM car_makers AS T1 INNER JOIN countries AS T2 ON T1.Country = T2.CountryId WHERE T1.Maker = 'Fiat' OR (SELECT COUNT(*) FROM car_makers AS T3 WHERE T3.Country = T2.CountryId) > 3;
+
+#91 [runs but wrong result] db=flight_2
+Q:    What country is Jetblue Airways affiliated with?
+GOLD: SELECT Country FROM AIRLINES WHERE Airline  =  "JetBlue Airways"
+PRED: SELECT Country FROM airlines WHERE Airline = 'Jetblue Airways';
+
+#92 [runs but wrong result] db=flight_2
+Q:    Which abbreviation corresponds to Jetblue Airways?
+GOLD: SELECT Abbreviation FROM AIRLINES WHERE Airline  =  "JetBlue Airways"
+PRED: SELECT Abbreviation FROM airlines WHERE Airline = 'Jetblue Airways';
+
+#93 [error: wrong column] db=flight_2
+Q:    What are the airline names and abbreviations for airlines in the USA?
+GOLD: SELECT Airline ,  Abbreviation FROM AIRLINES WHERE Country  =  "USA"
+PRED: SELECT A.Airline, A.Abbreviation FROM airlines A JOIN airports P ON A.uid = P.Airline WHERE P.Country = 'USA';
+ERR:  no such column: P.Airline
+
+#94 [error: wrong column] db=flight_2
+Q:    Which city and country is the Alton airport at?
+GOLD: SELECT City ,  Country FROM AIRPORTS WHERE AirportName  =  "Alton"
+PRED: SELECT T2.City, T2.Country FROM airports AS T1 INNER JOIN airlines AS T2 ON T1.AirportCode = T2.Abbreviation WHERE T2.Airline = 'Alton';
+ERR:  no such column: T2.City
+
+#95 [error: wrong column] db=flight_2
+Q:    Give the city and country for the Alton airport.
+GOLD: SELECT City ,  Country FROM AIRPORTS WHERE AirportName  =  "Alton"
+PRED: SELECT T2.City, T2.Country FROM airports AS T1 INNER JOIN airlines AS T2 ON T1.AirportCode = T2.Abbreviation WHERE T1.AirportName = 'Alton';
+ERR:  no such column: T2.City
+
