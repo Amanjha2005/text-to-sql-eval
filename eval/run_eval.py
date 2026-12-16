@@ -1,10 +1,12 @@
+import argparse
 import json
 import sqlite3
-import sys
 import time
 from collections import Counter
 from itertools import permutations
+
 from src.baseline import predict
+from src.llm import MODEL
 
 ROOT = "data/spider_data"
 QUERY_TIMEOUT = 10
@@ -45,18 +47,35 @@ def same_result(pred_rows, gold_rows, gold_sql):
     return False
 
 
-def main(n):
+def load_questions(sample_path, limit):
     with open(f"{ROOT}/dev.json", encoding="utf-8") as f:
-        dev = json.load(f)[:n]
+        dev = json.load(f)
+    if sample_path:
+        with open(sample_path, encoding="utf-8") as f:
+            indices = json.load(f)
+        questions = [dev[i] for i in indices]
+    else:
+        questions = dev
+    return questions[:limit] if limit else questions
+
+
+def main(sample_path, limit, name):
+    questions = load_questions(sample_path, limit)
 
     hits = 0
     valid = 0
+    skipped = 0
     latencies = []
     records = []
 
-    for i, ex in enumerate(dev, 1):
+    for i, ex in enumerate(questions, 1):
         db = f"{ROOT}/database/{ex['db_id']}/{ex['db_id']}.sqlite"
-        gold_rows = run_sql(db, ex["query"])
+        try:
+            gold_rows = run_sql(db, ex["query"])
+        except Exception as e:
+            skipped += 1
+            print(f"[{i}/{len(questions)}] SKIP (gold SQL failed: {e})")
+            continue
 
         start = time.time()
         pred_sql = predict(ex["question"], db)
@@ -80,19 +99,23 @@ def main(n):
             "hit": hit,
             "error": error,
         })
-        print(f"[{i}/{len(dev)}] {'OK  ' if hit else 'MISS'} {ex['question']}")
+        print(f"[{i}/{len(questions)}] {'OK  ' if hit else 'MISS'} {ex['question']}")
 
+    n = len(records)
     latencies.sort()
     p95 = latencies[max(0, int(0.95 * len(latencies)) - 1)]
     summary = {
-        "questions": len(dev),
-        "execution_accuracy": round(hits / len(dev), 3),
-        "valid_sql_rate": round(valid / len(dev), 3),
+        "model": MODEL,
+        "sample": sample_path,
+        "questions": n,
+        "skipped": skipped,
+        "execution_accuracy": round(hits / n, 3),
+        "valid_sql_rate": round(valid / n, 3),
         "avg_latency_s": round(sum(latencies) / len(latencies), 2),
         "p95_latency_s": round(p95, 2),
     }
 
-    out_path = f"results/baseline_{len(dev)}.json"
+    out_path = f"results/{name}.json"
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"summary": summary, "records": records}, f, indent=2)
 
@@ -101,4 +124,9 @@ def main(n):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 20)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sample", default=None, help="JSON file with question indices")
+    parser.add_argument("--limit", type=int, default=None, help="only run the first N questions")
+    parser.add_argument("--name", default="run", help="output file name (without .json)")
+    args = parser.parse_args()
+    main(args.sample, args.limit, args.name)
