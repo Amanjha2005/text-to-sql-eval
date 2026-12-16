@@ -1,18 +1,16 @@
 # Results
 
-Model: qwen2.5-coder:3b (Ollama, local, CPU only)
-Dataset: Spider dev, first 200 questions
+Model: qwen2.5-coder:3b (Ollama, local, CPU only, context 8192)
+Dataset: Spider dev, fixed random sample of 200 questions (seed 42, 18 databases) - eval/sample_200.json
 Metric: execution accuracy (result sets compared; column order ignored, row order ignored unless gold SQL has ORDER BY, duplicates count)
 
 | Version | Exec accuracy | Valid SQL | Avg latency | p95 latency |
 |---|---|---|---|---|
-| Baseline (full schema, single prompt) | 0.580 | 0.77 | 22.43 s | 7.85 s |
+| Baseline (full schema, single prompt) | 0.620 | 0.855 | 6.09 s | 10.3 s |
 
-Run date: 2026-12-16
-Raw data: results/baseline_200.json (original run), results/baseline_200_rescored.json (rescored)
+Run date: 2026-12-16 (laptop plugged in, sleep disabled)
+Raw data: results/baseline_sample200.json
 
-Scoring note: the original run used a stricter comparer that required identical column order (0.525). It was replaced with a column-order-insensitive comparer matching the official Spider evaluator, and the saved predictions were rescored without rerunning the model (11 questions changed from MISS to OK).
-
-Latency note: the laptop slept during this run, so average latency is inflated by outliers. p95 is the reliable figure. Final versions will be rerun with sleep disabled.
-
-Sample note: the first 200 dev questions come from only about 4 databases. Later versions use a fixed random sample across all dev databases.
+## Notes
+- With 200 questions the 95% margin of error is about +/-7 points, so small gains are not conclusive. Final numbers for the best version are run on the full dev set.
+- Earlier exploratory run on the first 200 dev questions (mostly 4 databases): 0.525 with a strict column-order comparer, 0.580 after switching to a column-order-insensitive comparer (official Spider behaviour). That sample was not representative, so it is not used for comparisons. Data: results/baseline_200.json, results/baseline_200_rescored.json.
