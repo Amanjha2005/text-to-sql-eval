@@ -5,6 +5,7 @@ from collections import Counter
 from itertools import permutations
 
 from src.baseline import predict as predict_baseline
+from src.combined import predict_fewshot_retry
 from src.db import run_sql
 from src.fewshot import predict_fewshot
 from src.llm import MODEL
@@ -53,6 +54,8 @@ def load_questions(sample_path, limit):
 def get_predictor(method):
     if method == "retry":
         return predict_with_retry
+    if method == "fewshot_retry":
+        return predict_fewshot_retry
     if method == "fewshot":
         return lambda question, db: (predict_fewshot(question, db), 0)
     if method == "prune":
@@ -142,6 +145,6 @@ if __name__ == "__main__":
     parser.add_argument("--sample", default=None, help="JSON file with question indices")
     parser.add_argument("--limit", type=int, default=None, help="only run the first N questions")
     parser.add_argument("--name", default="run", help="output file name (without .json)")
-    parser.add_argument("--method", default="baseline", choices=["baseline", "retry", "prune", "fewshot"])
+    parser.add_argument("--method", default="baseline", choices=["baseline", "retry", "prune", "fewshot", "fewshot_retry"])
     args = parser.parse_args()
     main(args.sample, args.limit, args.name, args.method)
