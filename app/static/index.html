@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text-to-SQL</title>
+<style>
+  :root { --bg:#fafaf8; --fg:#1c1c1a; --muted:#6b6b66; --card:#fff; --line:#dcdcd6; --accent:#2f7d5b; --err:#b3342b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --fg:#ececea; --muted:#9a9a94; --card:#20201f; --line:#34342f; --accent:#4fae85; --err:#e5736a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:16px 0 6px; }
+  select, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  button { margin-top:14px; padding:10px 20px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:wait; }
+  #out { margin-top:28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  .card h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; font:14px/1.5 ui-monospace, Consolas, monospace; }
+  .err { color:var(--err); }
+  .meta { color:var(--muted); font-size:.85rem; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Text-to-SQL</h1>
+  <p class="sub">Ask a question in plain English. A local 3B model writes the SQL and it runs read-only on the selected Spider database.</p>
+
+  <label for="db">Database</label>
+  <select id="db"></select>
+
+  <label for="q">Question</label>
+  <textarea id="q" placeholder="How many singers are there?"></textarea>
+
+  <button id="go">Run</button>
+
+  <div id="out"></div>
+</main>
+<script>
+const dbSel = document.getElementById("db");
+const q = document.getElementById("q");
+const go = document.getElementById("go");
+const out = document.getElementById("out");
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function card(title) {
+  const c = el("div", "card");
+  c.appendChild(el("h2", null, title));
+  return c;
+}
+
+async function loadDatabases() {
+  try {
+    const r = await fetch("/api/databases");
+    const d = await r.json();
+    d.databases.forEach(n => dbSel.appendChild(new Option(n, n)));
+    const def = d.databases.indexOf("concert_singer");
+    if (def >= 0) dbSel.selectedIndex = def;
+  } catch (e) {
+    out.replaceChildren(el("p", "err", "Could not load the database list."));
+  }
+}
+
+async function run() {
+  const question = q.value.trim();
+  if (question.length < 3) return;
+  go.disabled = true;
+  go.textContent = "Running...";
+  out.replaceChildren(el("p", "meta", "The model is working. This usually takes 10 to 30 seconds."));
+  try {
+    const r = await fetch("/api/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ db_id: dbSel.value, question })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || "Request failed");
+    render(d);
+  } catch (e) {
+    out.replaceChildren(el("p", "err", e.message));
+  } finally {
+    go.disabled = false;
+    go.textContent = "Run";
+  }
+}
+
+function render(d) {
+  const nodes = [];
+  const sqlCard = card("Generated SQL");
+  sqlCard.appendChild(el("pre", null, d.sql));
+  nodes.push(sqlCard);
+
+  const resCard = card("Result");
+  if (d.error) {
+    resCard.appendChild(el("p", "err", d.error));
+  } else if (d.rows.length === 0) {
+    resCard.appendChild(el("p", "meta", "The query ran and returned no rows."));
+  } else {
+    const wrap = el("div", "scroll");
+    const t = el("table");
+    const head = el("tr");
+    d.columns.forEach(c => head.appendChild(el("th", null, c)));
+    t.appendChild(head);
+    d.rows.forEach(row => {
+      const tr = el("tr");
+      row.forEach(v => tr.appendChild(el("td", null, v === null ? "NULL" : String(v))));
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t);
+    resCard.appendChild(wrap);
+  }
+  const bits = [d.rows.length + " row" + (d.rows.length === 1 ? "" : "s")];
+  if (d.truncated) bits.push("limited to the first 1000 rows");
+  bits.push(d.seconds + " s");
+  if (d.retries) bits.push(d.retries + " retr" + (d.retries === 1 ? "y" : "ies"));
+  resCard.appendChild(el("p", "meta", bits.join(" · ")));
+  nodes.push(resCard);
+  out.replaceChildren(...nodes);
+}
+
+go.addEventListener("click", run);
+q.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run(); });
+loadDatabases();
+</script>
+</body>
+</html>

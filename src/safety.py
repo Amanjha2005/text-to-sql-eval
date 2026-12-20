@@ -42,14 +42,21 @@ def check_sql(sql):
     return True
 
 
-def safe_run_sql(db_path, sql, max_rows=MAX_ROWS):
-    """Validate, then run read-only with a timeout and a row limit."""
+def safe_run_sql_with_columns(db_path, sql, max_rows=MAX_ROWS):
+    """Validate, then run read-only with a timeout and a row limit.
+    Returns (column_names, rows)."""
     check_sql(sql)
     con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     con.text_factory = lambda b: b.decode(errors="ignore")
     deadline = time.time() + QUERY_TIMEOUT
     con.set_progress_handler(lambda: 1 if time.time() > deadline else 0, 100000)
     try:
-        return con.execute(sql).fetchmany(max_rows)
+        cursor = con.execute(sql)
+        columns = [d[0] for d in (cursor.description or [])]
+        return columns, cursor.fetchmany(max_rows)
     finally:
         con.close()
+
+
+def safe_run_sql(db_path, sql, max_rows=MAX_ROWS):
+    return safe_run_sql_with_columns(db_path, sql, max_rows)[1]
