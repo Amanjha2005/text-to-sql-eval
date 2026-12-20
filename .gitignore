@@ -222,3 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 data/
+results/smoke*.json
+results/baseline_5.json
+results/baseline_20.json
+__pycache__/
