@@ -5,30 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Text-to-SQL</title>
 <style>
-  :root { --bg:#fafaf8; --fg:#1c1c1a; --muted:#6b6b66; --card:#fff; --line:#dcdcd6; --accent:#2f7d5b; --err:#b3342b; }
+  :root { --bg:#fafaf8; --fg:#1c1c1a; --muted:#6b6b66; --card:#fff; --line:#dcdcd6; --accent:#2f7d5b; --err:#b3342b; --warn:#9a6a12; --chip:#eef3ef; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#161615; --fg:#ececea; --muted:#9a9a94; --card:#20201f; --line:#34342f; --accent:#4fae85; --err:#e5736a; }
+    :root { --bg:#161615; --fg:#ececea; --muted:#9a9a94; --card:#20201f; --line:#34342f; --accent:#4fae85; --err:#e5736a; --warn:#d9a441; --chip:#27302b; }
   }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
-  main { max-width:860px; margin:0 auto; padding:32px 20px 64px; }
+  main { max-width:900px; margin:0 auto; padding:32px 20px 64px; }
   h1 { font-size:1.6rem; margin:0 0 4px; }
   p.sub { color:var(--muted); margin:0 0 24px; }
   label { display:block; font-size:.85rem; color:var(--muted); margin:16px 0 6px; }
   select, textarea { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; }
   textarea { min-height:84px; resize:vertical; }
-  button { margin-top:14px; padding:10px 20px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button { padding:10px 20px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--fg); border:1px solid var(--line); font-weight:500; padding:6px 12px; font-size:.85rem; }
   button:disabled { opacity:.55; cursor:wait; }
+  #go { margin-top:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chip { background:var(--chip); color:var(--fg); border:1px solid var(--line); border-radius:999px; padding:5px 12px; font-size:.85rem; font-weight:400; cursor:pointer; text-align:left; }
+  details.schema { margin-top:12px; border:1px solid var(--line); border-radius:8px; background:var(--card); padding:8px 14px; }
+  details.schema summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+  .tbl { margin:10px 0; }
+  .tbl b { font-family:ui-monospace, Consolas, monospace; }
+  .cols { color:var(--muted); font:13px/1.6 ui-monospace, Consolas, monospace; margin:2px 0 0 12px; }
+  .pk { color:var(--accent); }
   #out { margin-top:28px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
-  .card h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+  .card h2 { font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .card h2 .actions { display:flex; gap:8px; text-transform:none; letter-spacing:0; }
   pre { margin:0; white-space:pre-wrap; word-break:break-word; font:14px/1.5 ui-monospace, Consolas, monospace; }
+  textarea.sql { font:14px/1.5 ui-monospace, Consolas, monospace; min-height:70px; }
   .err { color:var(--err); }
-  .meta { color:var(--muted); font-size:.85rem; }
+  .warn { color:var(--warn); }
+  .meta { color:var(--muted); font-size:.85rem; margin:8px 0 0; }
   .scroll { overflow-x:auto; }
   table { border-collapse:collapse; width:100%; font-size:.9rem; }
   th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
   th { color:var(--muted); font-weight:600; }
+  .attempt { border-left:3px solid var(--line); padding:2px 0 2px 12px; margin:8px 0; }
+  .attempt.bad { border-color:var(--err); }
+  .attempt.good { border-color:var(--accent); }
+  .hist { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); }
+  .hist:last-child { border-bottom:0; }
+  .hist .txt { min-width:0; flex:1; }
+  .badge { font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; background:var(--chip); border-radius:4px; padding:1px 6px; color:var(--muted); margin-right:6px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; margin-right:8px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -39,18 +61,34 @@
   <label for="db">Database</label>
   <select id="db"></select>
 
+  <details class="schema" id="schemaBox">
+    <summary>Schema: tables, columns and relationships</summary>
+    <div id="schema"></div>
+  </details>
+
   <label for="q">Question</label>
-  <textarea id="q" placeholder="How many singers are there?"></textarea>
+  <div class="chips" id="examples"></div>
+  <textarea id="q" placeholder="How many singers are there?" style="margin-top:8px"></textarea>
 
   <button id="go">Run</button>
 
   <div id="out"></div>
+
+  <div class="card" id="historyCard" style="margin-top:32px">
+    <h2><span>History (this session)</span><span class="actions"><button class="secondary" id="clearHist">Clear</button></span></h2>
+    <div id="history"><p class="meta">Nothing yet.</p></div>
+  </div>
 </main>
 <script>
 const dbSel = document.getElementById("db");
 const q = document.getElementById("q");
 const go = document.getElementById("go");
 const out = document.getElementById("out");
+const schemaBox = document.getElementById("schema");
+const examplesBox = document.getElementById("examples");
+const historyBox = document.getElementById("history");
+
+let busyTimer = null;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -58,59 +96,211 @@ function el(tag, cls, text) {
   if (text !== undefined) e.textContent = text;
   return e;
 }
+function button(label, cls, onClick) {
+  const b = el("button", cls, label);
+  b.addEventListener("click", onClick);
+  return b;
+}
 function card(title) {
   const c = el("div", "card");
   c.appendChild(el("h2", null, title));
   return c;
 }
+async function api(path, options) {
+  const r = await fetch(path, options);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.detail || "Request failed");
+  return d;
+}
+
+/* ---------- loading state ---------- */
+function setBusy(on, label) {
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach(b => { b.disabled = on; });
+  if (on) {
+    const started = Date.now();
+    const text = label || "Running";
+    out.replaceChildren(loadingNote(text, 0));
+    go.textContent = text + "...";
+    busyTimer = setInterval(() => {
+      const s = Math.round((Date.now() - started) / 1000);
+      out.replaceChildren(loadingNote(text, s));
+    }, 1000);
+  } else {
+    clearInterval(busyTimer);
+    go.textContent = "Run";
+  }
+}
+function loadingNote(text, seconds) {
+  const p = el("p", "meta");
+  p.appendChild(el("span", "spinner"));
+  p.appendChild(document.createTextNode(
+    text + " (" + seconds + " s). Generating SQL usually takes 10 to 30 seconds."));
+  return p;
+}
+
+/* ---------- schema and examples ---------- */
+async function loadDatabaseInfo() {
+  const db = dbSel.value;
+  schemaBox.replaceChildren(el("p", "meta", "Loading schema..."));
+  examplesBox.replaceChildren();
+  try {
+    const s = await api("/api/schema/" + encodeURIComponent(db));
+    const nodes = s.tables.map(t => {
+      const wrap = el("div", "tbl");
+      wrap.appendChild(el("b", null, t.name));
+      const cols = el("div", "cols");
+      t.columns.forEach(c => {
+        const line = el("div");
+        line.appendChild(el("span", c.primary_key ? "pk" : null, c.name + (c.primary_key ? " (PK)" : "")));
+        line.appendChild(document.createTextNode("  " + (c.type || "")));
+        cols.appendChild(line);
+      });
+      t.foreign_keys.forEach(f => {
+        cols.appendChild(el("div", null, f.column + " \u2192 " + f.ref_table + "." + (f.ref_column || "id")));
+      });
+      wrap.appendChild(cols);
+      return wrap;
+    });
+    schemaBox.replaceChildren(...nodes);
+  } catch (e) {
+    schemaBox.replaceChildren(el("p", "err", "Could not load schema: " + e.message));
+  }
+  try {
+    const d = await api("/api/examples/" + encodeURIComponent(db));
+    if (d.examples.length === 0) {
+      examplesBox.appendChild(el("span", "meta", "No example questions for this database."));
+    }
+    d.examples.forEach(text => {
+      examplesBox.appendChild(button(text, "chip", () => { q.value = text; q.focus(); }));
+    });
+  } catch (e) { /* examples are optional */ }
+}
 
 async function loadDatabases() {
   try {
-    const r = await fetch("/api/databases");
-    const d = await r.json();
+    const d = await api("/api/databases");
     d.databases.forEach(n => dbSel.appendChild(new Option(n, n)));
     const def = d.databases.indexOf("concert_singer");
     if (def >= 0) dbSel.selectedIndex = def;
+    await loadDatabaseInfo();
+    await loadHistory();
   } catch (e) {
     out.replaceChildren(el("p", "err", "Could not load the database list."));
   }
 }
 
+/* ---------- running queries ---------- */
 async function run() {
   const question = q.value.trim();
   if (question.length < 3) return;
-  go.disabled = true;
-  go.textContent = "Running...";
-  out.replaceChildren(el("p", "meta", "The model is working. This usually takes 10 to 30 seconds."));
+  setBusy(true, "Generating SQL");
   try {
-    const r = await fetch("/api/query", {
+    const d = await api("/api/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ db_id: dbSel.value, question })
     });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || "Request failed");
-    render(d);
+    setBusy(false);
+    render(d, true);
   } catch (e) {
+    setBusy(false);
     out.replaceChildren(el("p", "err", e.message));
-  } finally {
-    go.disabled = false;
-    go.textContent = "Run";
+  }
+  loadHistory();
+}
+
+async function runSql(sql, source) {
+  setBusy(true, "Running SQL");
+  try {
+    const d = await api("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ db_id: dbSel.value, sql, source })
+    });
+    setBusy(false);
+    render(d, false);
+  } catch (e) {
+    setBusy(false);
+    out.replaceChildren(el("p", "err", e.message));
+  }
+  loadHistory();
+}
+
+/* ---------- results ---------- */
+function copyText(text, btn) {
+  const done = () => { const old = btn.textContent; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = old; }, 1200); };
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done);
+  } else {
+    const t = document.createElement("textarea");
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand("copy"); t.remove(); done();
   }
 }
 
-function render(d) {
+function csvCell(v) {
+  if (v === null || v === undefined) return "";
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCsv(columns, rows) {
+  // a one-column row with an empty value would become a blank line, which many CSV readers skip
+  const rowLine = r => {
+    const line = r.map(csvCell).join(",");
+    return (columns.length === 1 && line === "") ? '""' : line;
+  };
+  const lines = [columns.map(csvCell).join(",")].concat(rows.map(rowLine));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = dbSel.value + "_result.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(a.href);
+}
+
+function render(d, generated) {
   const nodes = [];
-  const sqlCard = card("Generated SQL");
-  sqlCard.appendChild(el("pre", null, d.sql));
+
+  if (generated && d.attempts && (d.retries > 0 || d.attempts.some(a => a.error))) {
+    const diag = card("Retry diagnostics");
+    diag.appendChild(el("p", "meta", d.retries + " correction attempt" + (d.retries === 1 ? "" : "s") +
+      " (the model sees the SQLite error and tries again, up to 2 times)."));
+    d.attempts.forEach((a, i) => {
+      const box = el("div", "attempt " + (a.error ? "bad" : "good"));
+      box.appendChild(el("div", "meta", "Attempt " + (i + 1) + (a.error ? ": failed" : ": ran without error")));
+      box.appendChild(el("pre", null, a.sql));
+      if (a.error) box.appendChild(el("div", "err", a.error));
+      diag.appendChild(box);
+    });
+    nodes.push(diag);
+  }
+
+  const sqlCard = card(generated ? "Generated SQL (editable)" : "SQL (editable)");
+  const actions = el("span", "actions");
+  const editor = el("textarea", "sql");
+  editor.value = d.sql;
+  actions.appendChild(button("Copy SQL", "secondary", ev => copyText(editor.value, ev.target)));
+  actions.appendChild(button("Run edited SQL", "secondary", () => {
+    const sql = editor.value.trim();
+    if (sql) runSql(sql, "edited");
+  }));
+  sqlCard.firstChild.appendChild(actions);
+  sqlCard.appendChild(editor);
+  sqlCard.appendChild(el("p", "meta", "Edited SQL goes through the same safety check, read-only connection, 10 s timeout and 1000-row limit."));
   nodes.push(sqlCard);
 
   const resCard = card("Result");
-  if (d.error) {
+  if (d.notRun) {
+    resCard.appendChild(el("p", "meta", "Not run yet. Edit the SQL if you like, then click Run edited SQL."));
+  } else if (d.error) {
     resCard.appendChild(el("p", "err", d.error));
   } else if (d.rows.length === 0) {
     resCard.appendChild(el("p", "meta", "The query ran and returned no rows."));
   } else {
+    const csvActions = el("span", "actions");
+    csvActions.appendChild(button("Download CSV", "secondary", () => downloadCsv(d.columns, d.rows)));
+    resCard.firstChild.appendChild(csvActions);
     const wrap = el("div", "scroll");
     const t = el("table");
     const head = el("tr");
@@ -124,17 +314,58 @@ function render(d) {
     wrap.appendChild(t);
     resCard.appendChild(wrap);
   }
-  const bits = [d.rows.length + " row" + (d.rows.length === 1 ? "" : "s")];
-  if (d.truncated) bits.push("limited to the first 1000 rows");
-  bits.push(d.seconds + " s");
-  if (d.retries) bits.push(d.retries + " retr" + (d.retries === 1 ? "y" : "ies"));
-  resCard.appendChild(el("p", "meta", bits.join(" · ")));
+  const bits = d.notRun ? [] : [d.rows.length + " row" + (d.rows.length === 1 ? "" : "s")];
+  if (d.truncated) bits.push("row limit (1000) reached");
+  if (generated) bits.push("generation " + d.generation_seconds + " s (includes retries)");
+  if (!d.notRun) bits.push("execution " + d.execution_seconds + " s");
+  if (generated) bits.push("total " + d.seconds + " s");
+  if (bits.length) resCard.appendChild(el("p", "meta", bits.join(" \u00b7 ")));
   nodes.push(resCard);
+
   out.replaceChildren(...nodes);
+}
+
+/* ---------- history ---------- */
+async function loadHistory() {
+  try {
+    const d = await api("/api/history");
+    if (d.items.length === 0) {
+      historyBox.replaceChildren(el("p", "meta", "Nothing yet."));
+      return;
+    }
+    historyBox.replaceChildren(...d.items.map(item => {
+      const row = el("div", "hist");
+      const txt = el("div", "txt");
+      const title = el("div");
+      title.appendChild(el("span", "badge", item.kind));
+      title.appendChild(document.createTextNode(item.question || item.sql));
+      txt.appendChild(title);
+      const status = item.error ? item.error : item.row_count + " row" + (item.row_count === 1 ? "" : "s");
+      txt.appendChild(el("div", item.error ? "meta err" : "meta", item.time + " \u00b7 " + item.db_id + " \u00b7 " + status));
+      row.appendChild(txt);
+      const acts = el("div", "actions");
+      acts.appendChild(button("Load SQL", "secondary", () => {
+        dbSel.value = item.db_id;
+        render({ sql: item.sql, rows: [], columns: [], error: null, execution_seconds: 0, truncated: false, notRun: true }, false);
+        out.firstChild.querySelector("textarea").focus();
+      }));
+      acts.appendChild(button("Rerun", "secondary", () => {
+        dbSel.value = item.db_id;
+        runSql(item.sql, "rerun");
+      }));
+      row.appendChild(acts);
+      return row;
+    }));
+  } catch (e) { /* history is optional */ }
 }
 
 go.addEventListener("click", run);
 q.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) run(); });
+dbSel.addEventListener("change", loadDatabaseInfo);
+document.getElementById("clearHist").addEventListener("click", async () => {
+  await api("/api/history", { method: "DELETE" });
+  loadHistory();
+});
 loadDatabases();
 </script>
 </body>
